@@ -53,6 +53,7 @@ async def async_setup_entry(
 class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
     """Representation of a Stagg EKG kettle as a water heater."""
 
+    _attr_translation_key = "kettle"
     _attr_supported_features = (
         WaterHeaterEntityFeature.TARGET_TEMPERATURE
         | WaterHeaterEntityFeature.ON_OFF
@@ -67,7 +68,6 @@ class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
         super().__init__(coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_water_heater"
-        self._attr_name = "Kettle"
         self._attr_has_entity_name = True
 
         # Set temperature unit based on configuration

@@ -77,6 +77,23 @@
           "off": "Off base"
         }
       }
+    },
+    "water_heater": {
+      "kettle": {
+        "name": "Kettle",
+        "state": {
+          "heat": "Heat",
+          "warm": "Keep warm"
+        },
+        "state_attributes": {
+          "operation_mode": {
+            "state": {
+              "heat": "Heat",
+              "warm": "Keep warm"
+            }
+          }
+        }
+      }
     }
   }
 }
