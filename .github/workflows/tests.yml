@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # The tests load the integration's plain-Python modules directly, so
+      # they need no Home Assistant install.
+      - name: Run unit tests
+        run: python -m unittest discover -v tests
+      - name: Check translations match strings.json
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          base = pathlib.Path("custom_components/fellow")
+          def keys(d, p=""):
+              out = set()
+              for k, v in d.items():
+                  out |= keys(v, f"{p}/{k}") if isinstance(v, dict) else {f"{p}/{k}"}
+              return out
+          ref = keys(json.loads((base / "strings.json").read_text()))
+          bad = False
+          for f in sorted((base / "translations").glob("*.json")):
+              got = keys(json.loads(f.read_text()))
+              if got != ref:
+                  bad = True
+                  print(f"{f.name}: missing {sorted(ref - got)} extra {sorted(got - ref)}")
+          if (base / "strings.json").read_text() != (base / "translations/en.json").read_text():
+              bad = True
+              print("translations/en.json differs from strings.json")
+          sys.exit(bad)
+          PY

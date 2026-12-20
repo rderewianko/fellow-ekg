@@ -5,41 +5,36 @@
 
 A complete Home Assistant custom integration for Fellow EKG electric kettles (Stagg EKG, Stagg EKG+, Stagg EKG Pro, and Corvo EKG) with temperature control, automation support, and real-time monitoring.
 
-Works with all Fellow kettles that have the HTTP CLI interface.
+Works with Fellow kettles on firmware that answers the kettle's local web API
+(`http://<kettle>/cli?cmd=...`, firmware 1.1.x). Nothing to install on the
+kettle and no cloud account: Home Assistant talks to it over your Wi-Fi.
 
+> **Firmware 1.2.x:** Fellow's 1.2.x firmware mutes that API, so this
+> integration can't read or control a kettle that has updated. Home Assistant
+> raises a Repairs issue if that happens. Bluetooth is the only local way in
+> on 1.2.x; this integration doesn't use it.
 
 ## Features
 
-✨ **Complete Control**
-- Turn kettle on/off from Home Assistant
-- Set target temperature (40-100°C / 104-212°F), with a separate, lower hold temperature
-- Monitor current water temperature in real-time
-- View operating mode and heating status
-
-🌡️ **Temperature Management**
-- Choose between Celsius or Fahrenheit
-- Syncs with kettle's LCD display
-- Precise 0.5°C temperature steps
-- Automatic temperature validation
-
-🔒 **Safety Features**
-- Rapid temperature-rise detection (likely empty kettle), with optional auto-stop
-- Automatic power management
-- Temperature range limits
-- Safe heating cycle control
-
-🤖 **Home Assistant Integration**
-- 8 entities for complete control
-- Water heater entity for climate integration
-- Binary sensors for status monitoring
-- Switches for direct control
-- Full automation support
-
-📡 **Local Control**
-- No cloud connection required
-- Works entirely on local network
-- Fast response times
-- Standalone Python API included
+- **Control:** boil to a temperature (`fellow.heat_to`, a brew preset, the
+  water heater entity or the dashboard card), stop, end a hold, emergency stop.
+- **Two targets:** boil to one temperature and hold at a lower one, with time
+  to pour in between.
+- **Live status:** water temperature, mode, on/off the base, heating rate,
+  time to target, when the hold ends, the kettle's no-water flag.
+- **Kettle settings:** hold duration, clock display, language, pre-boil,
+  ready chime, altitude, energy saving, and a clock kept in sync with Home
+  Assistant.
+- **The kettle's own schedule:** boil once or daily at a set time, even when
+  Home Assistant is down.
+- **Automations:** device triggers (boil started, water ready, lifted, set
+  down, rapid rise), blueprints, and a buzzer for alerts.
+- **Safety:** rapid temperature-rise detection (a likely empty kettle) with
+  auto-stop.
+- **Setup and upkeep:** found automatically on your network, follows a
+  changed IP address, Repairs issues when it's unreachable, diagnostics for
+  bug reports. English, Dutch, German and French.
+- **Dashboard card** included, and a standalone Python API for scripts.
 
 ## Entities
 
@@ -61,6 +56,26 @@ Works with all Fellow kettles that have the HTTP CLI interface.
 | `button.fellow_emergency_stop` | Button | Kill switch: turns the heater and warmer off, whatever mode the kettle reports |
 | `sensor.fellow_raw_status` | Sensor (diagnostic) | Mode and unrounded temperature from the latest poll; full `state` response in the `raw` attribute |
 | `binary_sensor.fellow_rapid_temperature_rise` | Binary Sensor | Temperature climbing fast enough to suggest an empty kettle |
+| `sensor.fellow_heating_rate` | Sensor | How fast the water is heating during a boil (°C/min or °F/min) |
+| `sensor.fellow_time_to_target` | Sensor (duration) | Estimated time until the boil reaches its target; `ready_at` attribute |
+| `select.fellow_clock_display` | Select (config) | Clock on the idle screen: Off, Digital or Analog |
+| `select.fellow_display_language` | Select (config) | Language of the kettle's menus |
+| `switch.fellow_pre_boil` | Switch (config) | Boil first, then cool to the target |
+| `switch.fellow_ready_chime` | Switch (config) | Chime when the water reaches the target |
+| `switch.fellow_sync_clock` | Switch (config) | Keep the kettle's clock on Home Assistant's time |
+| `number.fellow_altitude` | Number (config, m) | Altitude, for the kettle's boiling point |
+| `switch.fellow_energy_saving` | Switch (config) | Clock display off, hold at most 15 min, pre-boil off; turning it off puts them back |
+| `select.fellow_schedule` | Select | The kettle's own schedule: Off, Once or Daily |
+| `time.fellow_schedule_time` | Time | When the schedule boils, by the kettle's clock |
+| `number.fellow_schedule_temperature` | Number | What the schedule boils to |
+| `select.fellow_brew_preset` | Select | Pick a brew preset to set the Heat Up Target |
+| `binary_sensor.fellow_no_water` | Binary Sensor | The kettle's own no-water flag (unavailable if the firmware doesn't report it) |
+| `sensor.fellow_boiling_point` | Sensor (diagnostic) | The boiling point the kettle works out from its altitude |
+| `button.fellow_play_chime` | Button | Play the kettle's chime, e.g. to find it |
+| `button.fellow_play_sos` | Button | Play SOS on the kettle's buzzer |
+
+Entity IDs follow your device's name, so yours may differ (for example
+`switch.stagg_ekg_pre_boil`).
 
 ## Installation
 
@@ -89,6 +104,14 @@ Works with all Fellow kettles that have the HTTP CLI interface.
 4. Add the integration via Settings → Devices & Services
 
 ## Configuration
+
+### Discovery
+
+Home Assistant notices the kettle when it joins your network (its hostname
+starts with `EKG-`) and offers it under Settings → Devices & Services →
+**Discovered**. A kettle found this way is tracked by its MAC address, so if
+its IP address changes, the integration follows it. Adding the integration
+by hand also scans your network for kettles first.
 
 ### Finding Your Kettle's IP Address
 
@@ -315,18 +338,164 @@ automation:
             Is there water in it?
 ```
 
+### Heating Rate and Time to Target
+
+While the kettle heats, `sensor.fellow_heating_rate` shows how fast the water
+is warming, from the slope of the last minute of readings, and
+`sensor.fellow_time_to_target` estimates how long until it reaches the
+target, with the clock time in its `ready_at` attribute. Both are unknown
+when the kettle isn't heating, for the first 15 seconds or so of a boil
+(the reading stays flat while the element warms up), and once the water is
+at the target or cooling toward it. The estimate assumes the current rate
+holds, but the kettle slows down near the target, so it usually runs a
+little long at the end.
+
+### Kettle Settings
+
+These read the kettle's saved settings (`prtsettings`) about once a minute,
+so a change made on the kettle itself shows up too, and check each change
+by reading it back. They're configuration entities, shown under
+**Configuration** on the device page. One that your firmware doesn't report
+is unavailable.
+
+- **Clock Display**: Off, Digital or Analog on the idle screen. With the
+  clock off, the kettle turns its backlight off after a while.
+- **Display Language**: English, French, Spanish, Simplified or Traditional
+  Chinese, Korean or Japanese.
+- **Pre-boil**: bring the water to a boil first, then let it cool to the
+  target.
+- **Ready Chime**: chime when the water reaches the target.
+- **Altitude**: in meters, 10 m steps. The kettle uses it to work out the
+  boiling point.
+- **Sync Clock**: keeps the kettle's clock on Home Assistant's local time.
+  Checked once a minute and corrected when it's two or more minutes off, so
+  daylight-saving changes and power cuts are handled. It's off until you
+  turn it on, and Home Assistant remembers it across restarts.
+
+### Schedule
+
+The kettle can start a boil on its own at a set time, once or every day.
+Because the kettle does it, it works even when Home Assistant is down.
+
+- **Schedule**: Off, Once or Daily.
+- **Schedule Time**: when to boil, by the kettle's clock. Turn on **Sync
+  Clock** so the kettle's clock matches Home Assistant's.
+- **Schedule Temperature**: what to boil to. The kettle stores whole °F, so
+  °C values land on the nearest whole °F.
+
+Each change is written straight away and checked by reading it back. For
+more control (skip if the kettle isn't on its base, different times on
+different days), use the [Boil at a set time](blueprints/automation/fellow/scheduled_boil.yaml)
+blueprint instead.
+
+### Brew Presets
+
+Named temperatures, set under Configure → **Brew presets** as
+`Name: temperature` separated by commas or new lines, in the kettle's unit.
+The default is `Green tea: 80, White tea: 85, Oolong: 90, Pour-over: 96,
+Black tea: 100` (°C). They're converted when you change the unit.
+
+- **Brew Preset** select: picking one sets the Heat Up Target. It doesn't
+  start a boil. It shows the preset matching the current target, if any.
+- `fellow.heat_to` with `preset: Green tea` sets the target and boils.
+- The dashboard card shows them as buttons that boil.
+
+### Energy Saving
+
+**Energy Saving** changes three settings at once and remembers what they
+were:
+
+- **Clock Display off.** With no clock, the kettle turns its backlight off
+  after a while in standby.
+- **Hold at most 15 minutes.** Holding keeps the heater cycling, which uses
+  far more power than anything else. A hold already 15 minutes stays as it is.
+- **Pre-boil off.**
+
+Turning it off puts the old values back, except any you changed yourself in
+the meantime. Home Assistant remembers it across restarts. Wi-Fi isn't
+touched, so the kettle stays reachable.
+
+### Sounds
+
+**Play Chime** and **Play SOS** play the kettle's built-in tunes, handy for
+finding it or as an alert. `fellow.play_sound` plays `chime`, `sos` or `rick`
+from an automation.
+
+### No Water and Boiling Point
+
+**No Water** shows the firmware's own no-water flag (`nw` in the kettle's
+status); **Rapid Temperature Rise** is the integration's separate check.
+**Boiling Point** is the boiling point the kettle works out from its
+Altitude setting. Both are unavailable if your firmware doesn't report them.
+
+### Repairs
+
+Settings → **Repairs** shows an issue when:
+
+- the kettle hasn't answered for over an hour, or
+- the kettle answers but its API returns nothing, which is what firmware
+  1.2.x does.
+
+Both clear themselves once the kettle answers normally again.
+
+### Device Triggers
+
+In the automation editor, pick **Device** as the trigger and choose the
+kettle to get:
+
+| Trigger | When |
+|---------|------|
+| Boil started | A boil begins, however it was started |
+| Water ready | The boil reaches its target and the kettle starts holding |
+| Lifted off the base | The kettle is lifted |
+| Placed on the base | The kettle is set back down |
+| Rapid temperature rise | See [Rapid Temperature Rise Detection](#rapid-temperature-rise-detection); `trigger.event.data.rate` holds the rate |
+
+Each boil fires **Boil started** and **Water ready** once. Lifting the
+kettle to pour and setting it back down makes it reheat and hold again, but
+that's still the same boil. The triggers are `fellow_event` events with
+`device_id` and `type`, if you'd rather use an event trigger.
+
+### Blueprints
+
+Ready-made automations in [`blueprints/automation/fellow`](blueprints/automation/fellow).
+Import one from Settings → Automations & Scenes → Blueprints → Import
+Blueprint, pasting its GitHub URL:
+
+- [Water is ready](blueprints/automation/fellow/water_ready.yaml): run actions,
+  such as a phone notification, when the water is ready.
+- [Possibly empty alert](blueprints/automation/fellow/rapid_rise_alert.yaml):
+  run actions on a rapid temperature rise.
+- [Boil at a set time](blueprints/automation/fellow/scheduled_boil.yaml): start
+  a boil at a set time on chosen days, if the kettle is on its base.
+
+### Diagnostics
+
+The device page shows the kettle's firmware version, re-read every few hours
+in case the kettle updates itself.
+
+Settings → Devices & Services → Fellow → ⋮ → **Download diagnostics** saves
+what the integration knows: the latest `state` response, the kettle's
+settings, targets, hold, dock and rapid-rise state. The kettle's address,
+and any IP address, MAC address or Wi-Fi setting, is removed. Attach it to
+bug reports.
+
 ## Usage
 
 ### Basic Control
 
 ```yaml
-# Heat water to 95°C
-service: water_heater.turn_on
+# Heat water to 95°C and start a boil
+action: fellow.heat_to
 target:
   entity_id: water_heater.fellow_kettle
 data:
   temperature: 95
 ```
+
+`fellow.heat_to` sets the Heat Up Target and starts a boil in one step. The
+temperature is in the unit the kettle is set up with (°C or °F). Give
+`preset: Green tea` instead of `temperature` to use a [brew preset](#brew-presets).
 
 ### Automations
 
@@ -334,70 +503,76 @@ data:
 ```yaml
 automation:
   - alias: "Morning Coffee"
-    trigger:
-      platform: time
-      at: "07:00:00"
-    action:
-      - service: water_heater.set_temperature
+    triggers:
+      - trigger: time
+        at: "07:00:00"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.fellow_on_base
+        state: "on"
+    actions:
+      - action: fellow.heat_to
         target:
           entity_id: water_heater.fellow_kettle
         data:
           temperature: 95
-      - service: water_heater.turn_on
-        target:
-          entity_id: water_heater.fellow_kettle
 ```
 
 **Water Ready Notification**
+
+Easiest from the automation editor (Device trigger → Water ready), or the
+[Water is ready blueprint](blueprints/automation/fellow/water_ready.yaml). In
+YAML, with your kettle's device id:
+
 ```yaml
 automation:
   - alias: "Water Ready Notification"
-    trigger:
-      - platform: template
-        value_template: >
-          {{ states('sensor.fellow_current_temperature')|float >=
-             states.water_heater.fellow_kettle.attributes.temperature|float - 2 }}
-    condition:
-      - condition: state
-        entity_id: water_heater.fellow_kettle
-        attribute: current_operation
-        state: "heat"
-    action:
-      - service: notify.mobile_app
+    triggers:
+      - trigger: device
+        domain: fellow
+        device_id: YOUR_KETTLE_DEVICE_ID
+        type: water_ready
+    actions:
+      - action: notify.mobile_app_phone
         data:
           message: "Kettle water is ready!"
           title: "☕ Coffee Time"
 ```
 
-**Tea Temperature Presets**
+**Tea at the push of a button**
+
+With [brew presets](#brew-presets), a script needs one action:
+
 ```yaml
 script:
-  heat_green_tea:
-    alias: "Heat for Green Tea"
+  green_tea:
+    alias: "Boil for green tea"
     sequence:
-      - service: water_heater.set_temperature
+      - action: fellow.heat_to
         target:
           entity_id: water_heater.fellow_kettle
         data:
-          temperature: 75
-      - service: water_heater.turn_on
-        target:
-          entity_id: water_heater.fellow_kettle
-
-  heat_black_tea:
-    alias: "Heat for Black Tea"
-    sequence:
-      - service: water_heater.set_temperature
-        target:
-          entity_id: water_heater.fellow_kettle
-        data:
-          temperature: 95
-      - service: water_heater.turn_on
-        target:
-          entity_id: water_heater.fellow_kettle
+          preset: Green tea
 ```
 
 ### Dashboard Card
+
+The integration includes a card, so there's no resource to add. Edit a
+dashboard → Add card → **Fellow Kettle**, or:
+
+```yaml
+type: custom:fellow-kettle-card
+entity: water_heater.fellow_kettle
+name: Kettle   # optional
+```
+
+It shows the water temperature, mode, the Heat Up Target with − / + buttons,
+"Ready in about 3 min" while boiling or "Holding for 12 more min" while
+holding, your brew presets as buttons that boil, and Boil / Stop. Boil is
+greyed out while the kettle is off its base. If the card doesn't appear
+after updating, refresh the browser.
+
+The built-in thermostat card works too:
 
 ```yaml
 type: thermostat
@@ -458,7 +633,7 @@ See [examples/README.md](examples/README.md) for complete usage examples.
 
 ### Kettle Information
 
-- **Firmware:** 1.1.76SSP CLI (May 9, 2024)
+- **Firmware:** 1.1.x (tested on 1.1.75SSP and 1.1.76SSP); 1.2.x mutes the API
 - **Platform:** ESP32 (Espressif)
 - **Protocol:** HTTP
 - **Port:** 80
@@ -469,7 +644,8 @@ See [examples/README.md](examples/README.md) for complete usage examples.
 - **Range:** 40-100°C (104-212°F)
 - **Step Size:** 0.5°C per dial click
 - **Internal Format:** "2C" (temperature × 2)
-- **Control Method:** Dial rotation (no direct API)
+- **Control Method:** a direct `setsetting settempr` command, with dial
+  rotation as a fallback (Configure → Temperature-setting method)
 
 ### Physical Buttons
 
@@ -496,6 +672,20 @@ See [KETTLE_SPECS.md](KETTLE_SPECS.md) for complete technical documentation.
 3. Ensure Home Assistant can reach the kettle's network
 4. Try pinging the kettle: `ping 192.168.1.100`
 
+### Kettle Updated to Firmware 1.2.x
+
+If the kettle answers but every entity is unavailable and Repairs says its
+API returns nothing, it has updated to 1.2.x. This integration can't control
+it. Blocking the kettle's internet access in your router keeps it from
+updating in the first place; local access keeps working.
+
+### A Setting Shows as Unavailable
+
+Settings entities (clock display, language, schedule and so on) are
+unavailable when your firmware doesn't report that setting. If changing one
+fails with "Kettle reports ... after setting it", the kettle didn't accept
+the command; please open an issue with the diagnostics attached.
+
 ### Temperature Unit Mismatch
 
 - Check integration configuration (Settings → Integrations → Stagg EKG → Configure)
@@ -512,6 +702,12 @@ See [KETTLE_SPECS.md](KETTLE_SPECS.md) for complete technical documentation.
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
+The tests need no Home Assistant install: run `python -m unittest discover
+tests` from the repository root. They run on every pull request, along with
+a check that every translation has the same keys as `strings.json`. Bump
+`version` in `custom_components/fellow/manifest.json` in each release, to
+match the release tag.
+
 ## License
 
 This is free and unencumbered software released into the public domain. See the [LICENSE](LICENSE) file for details.
@@ -522,7 +718,9 @@ Anyone is free to copy, modify, publish, use, compile, sell, or distribute this 
 
 - Built for [Fellow EKG electric kettles](https://fellowproducts.com/) (Stagg EKG, Stagg EKG+, Stagg EKG Pro, Corvo EKG)
 - Uses the kettle's built-in HTTP CLI interface
-- Developed and tested with firmware version 1.1.76SSP CLI on Home Assistant 2025.12.5
+- Developed and tested with firmware 1.1.75SSP and 1.1.76SSP
+- Some protocol details (schedule encoding, clock and sound commands) come from
+  [bramboe/stagg-ekg-plus-ha](https://github.com/bramboe/stagg-ekg-plus-ha)
 - **Created with AI assistance** - This integration was developed using Claude Code
 
 ## Disclaimer

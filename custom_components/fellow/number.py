@@ -7,13 +7,15 @@ from homeassistant.components.number import (
     NumberMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature, UnitOfTime
+from homeassistant.const import UnitOfLength, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import AddConfigEntryEntitiesCallback, StaggEKGDataUpdateCoordinator
+from . import settings as kettle_settings
 from .const import device_info
+from .entity import KettleSettingEntity
 from .targets import MAX_HOLD_DELAY_MIN, MAX_TARGET_C, MIN_TARGET_C
 
 
@@ -29,6 +31,8 @@ async def async_setup_entry(
         StaggEKGHeatUpTargetNumber(coordinator, entry),
         StaggEKGHoldTargetNumber(coordinator, entry),
         StaggEKGHoldDelayNumber(coordinator, entry),
+        StaggEKGAltitudeNumber(coordinator, entry),
+        StaggEKGScheduleTempNumber(coordinator, entry),
     ])
 
 
@@ -144,3 +148,67 @@ class StaggEKGHoldDelayNumber(StaggEKGTargetNumberBase):
         """Set the hold delay; applies to the hold in progress too."""
         self.coordinator.set_hold_delay(value)
         self.async_write_ha_state()
+
+
+class StaggEKGAltitudeNumber(KettleSettingEntity, NumberEntity):
+    """Altitude, which the kettle uses to work out the boiling point."""
+
+    _attr_device_class = NumberDeviceClass.DISTANCE
+    _attr_native_unit_of_measurement = UnitOfLength.METERS
+    _attr_native_min_value = kettle_settings.MIN_ALTITUDE_M
+    _attr_native_max_value = kettle_settings.MAX_ALTITUDE_M
+    _attr_native_step = kettle_settings.ALTITUDE_STEP_M
+    _attr_mode = NumberMode.BOX
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the number."""
+        super().__init__(
+            coordinator, entry, kettle_settings.ALTITUDE, "altitude", "mdi:image-filter-hdr"
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the altitude in meters."""
+        return kettle_settings.get_altitude_m(self.coordinator.settings)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set the altitude."""
+        await self._async_write(
+            "the altitude", self.coordinator.client.set_altitude_m, value
+        )
+
+
+class StaggEKGScheduleTempNumber(KettleSettingEntity, NumberEntity):
+    """What the kettle's own schedule heats to. Stored as whole °F."""
+
+    _attr_entity_category = None  # a control people change, not setup
+    _attr_device_class = NumberDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_native_min_value = MIN_TARGET_C
+    _attr_native_max_value = MAX_TARGET_C
+    _attr_native_step = 0.5
+    _attr_mode = NumberMode.BOX
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the number."""
+        super().__init__(
+            coordinator, entry, kettle_settings.SCHEDULE_TEMP_F,
+            "schedule_temperature", "mdi:thermometer-auto",
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the scheduled temperature."""
+        return kettle_settings.get_schedule_temp_c(self.coordinator.settings)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change the scheduled temperature."""
+        await self._async_write(
+            "the schedule temperature",
+            self.coordinator.client.set_schedule_temp_c,
+            value,
+        )

@@ -1,0 +1,40 @@
+blueprint:
+  name: "Fellow kettle: possibly empty alert"
+  description: >
+    Run actions (for example, a critical phone notification) when the
+    kettle's temperature climbs fast enough to suggest it is empty or very
+    low on water. With "Stop heating on rapid temperature rise" on (the
+    default), the integration also turns the kettle off.
+  domain: automation
+  source_url: https://github.com/rderewianko/fellow-ekg/blob/main/blueprints/automation/fellow/rapid_rise_alert.yaml
+  homeassistant:
+    min_version: 2024.11.0
+  input:
+    kettle:
+      name: Kettle
+      selector:
+        device:
+          integration: fellow
+    actions:
+      name: Actions
+      description: >
+        What to do. `trigger.event.data.rate` holds the rise rate in °C/s.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Kettle may be empty
+            message: >
+              The kettle's temperature is rising at
+              {{ trigger.event.data.rate }} °C/s. Check that it has water.
+      selector:
+        action: {}
+
+mode: single
+
+triggers:
+  - trigger: device
+    domain: fellow
+    device_id: !input kettle
+    type: rapid_rise
+
+actions: !input actions

@@ -1,0 +1,244 @@
+{
+  "config": {
+    "step": {
+      "pick": {
+        "title": "Stagg EKG+ trouvée sur votre réseau",
+        "description": "Choisissez une bouilloire trouvée, ou « Saisir l'IP manuellement » pour taper l'adresse vous-même.",
+        "data": {
+          "host": "Bouilloire",
+          "temperature_unit": "Unité de température"
+        },
+        "data_description": {
+          "temperature_unit": "Cela change aussi l'unité affichée sur la bouilloire"
+        }
+      },
+      "manual": {
+        "title": "Configurer la Stagg EKG+",
+        "description": "Saisissez l'adresse IP de votre Stagg EKG+ et choisissez votre unité de température.",
+        "data": {
+          "host": "Adresse IP",
+          "temperature_unit": "Unité de température"
+        },
+        "data_description": {
+          "temperature_unit": "Cela change aussi l'unité affichée sur la bouilloire"
+        }
+      },
+      "dhcp_confirm": {
+        "title": "Stagg EKG+ trouvée",
+        "description": "Une bouilloire a été trouvée à {host}. Choisissez l'unité de température pour l'ajouter.",
+        "data": {
+          "temperature_unit": "Unité de température"
+        },
+        "data_description": {
+          "temperature_unit": "Cela change aussi l'unité affichée sur la bouilloire"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de se connecter à la bouilloire. Vérifiez l'adresse IP et que la bouilloire est allumée et connectée à votre réseau.",
+      "unknown": "Une erreur inattendue s'est produite"
+    },
+    "abort": {
+      "already_configured": "L'appareil est déjà configuré",
+      "cannot_connect": "Bouilloire trouvée, mais la connexion a échoué."
+    },
+    "flow_title": "{host}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de la Stagg EKG+",
+        "description": "Réglez votre bouilloire",
+        "data": {
+          "temperature_unit": "Unité de température",
+          "temp_set_method": "Méthode de réglage de la température",
+          "rapid_rise_auto_stop": "Arrêter de chauffer en cas de montée rapide de la température",
+          "rapid_rise_threshold": "Seuil de montée rapide (°C/s)",
+          "scan_interval": "Intervalle d'interrogation (secondes)",
+          "brew_presets": "Préréglages d'infusion"
+        },
+        "data_description": {
+          "temperature_unit": "Cela change l'unité dans Home Assistant et sur l'écran de la bouilloire",
+          "temp_set_method": "Direct utilise une seule commande du micrologiciel (rapide). Molette imite la molette physique (plus lent, mais compatible avec les anciens micrologiciels).",
+          "rapid_rise_auto_stop": "Éteint la bouilloire quand la température monte plus vite que le seuil, ce qui indique qu'elle est vide ou presque.",
+          "rapid_rise_threshold": "Vitesse de montée (moyenne sur 10 s) considérée comme rapide. Une bouilloire pleine monte d'environ 0,5 °C/s, une presque vide d'environ 1,5 °C/s. Plage 1–10.",
+          "scan_interval": "Fréquence d'interrogation de la bouilloire au repos. Toujours toutes les 5 s pendant la chauffe ou le maintien. Un intervalle plus long donne moins d'entrées dans le journal, mais une chauffe lancée depuis la bouilloire met jusqu'à ce délai pour apparaître (et pour être surveillée). Plage 5–60.",
+          "brew_presets": "Températures nommées pour la liste Préréglage d'infusion, la carte du tableau de bord et fellow.heat_to, au format « Nom : température » séparées par des virgules ou des retours à la ligne, dans l'unité de la bouilloire (°C ou °F). Converties automatiquement si vous changez d'unité."
+        }
+      }
+    },
+    "error": {
+      "invalid_presets": "Impossible de lire les préréglages d'infusion : {error}"
+    }
+  },
+  "selector": {
+    "temperature_unit": {
+      "options": {
+        "celsius": "Celsius (°C)",
+        "fahrenheit": "Fahrenheit (°F)"
+      }
+    },
+    "temp_set_method": {
+      "options": {
+        "direct": "Direct (recommandé)",
+        "dial": "Imitation de la molette (secours)"
+      }
+    },
+    "sound": {
+      "options": {
+        "chime": "Carillon",
+        "sos": "SOS",
+        "rick": "Rick"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "on_base": {
+        "name": "Sur le socle",
+        "state": {
+          "on": "Sur le socle",
+          "off": "Hors du socle"
+        }
+      },
+      "no_water": {
+        "name": "Pas d'eau"
+      }
+    },
+    "water_heater": {
+      "kettle": {
+        "name": "Bouilloire",
+        "state": {
+          "heat": "Chauffe",
+          "warm": "Maintien au chaud"
+        },
+        "state_attributes": {
+          "operation_mode": {
+            "state": {
+              "heat": "Chauffe",
+              "warm": "Maintien au chaud"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "clock_display": {
+        "name": "Affichage de l'horloge",
+        "state": {
+          "off": "Désactivé",
+          "digital": "Numérique",
+          "analog": "Analogique"
+        }
+      },
+      "display_language": {
+        "name": "Langue de l'écran",
+        "state": {
+          "en": "English",
+          "fr": "Français",
+          "es": "Español",
+          "zh_hans": "简体中文",
+          "zh_hant": "繁體中文",
+          "ko": "한국어",
+          "ja": "日本語"
+        }
+      },
+      "schedule": {
+        "name": "Programmation",
+        "state": {
+          "off": "Désactivé",
+          "once": "Une fois",
+          "daily": "Tous les jours"
+        }
+      },
+      "brew_preset": {
+        "name": "Préréglage d'infusion"
+      }
+    },
+    "switch": {
+      "pre_boil": {
+        "name": "Pré-ébullition"
+      },
+      "ready_chime": {
+        "name": "Signal prêt"
+      },
+      "sync_clock": {
+        "name": "Synchroniser l'horloge"
+      },
+      "energy_saving": {
+        "name": "Économie d'énergie"
+      }
+    },
+    "number": {
+      "altitude": {
+        "name": "Altitude"
+      },
+      "schedule_temperature": {
+        "name": "Température programmée"
+      }
+    },
+    "time": {
+      "schedule_time": {
+        "name": "Heure programmée"
+      }
+    },
+    "sensor": {
+      "boiling_point": {
+        "name": "Point d'ébullition"
+      }
+    },
+    "button": {
+      "play_chime": {
+        "name": "Jouer le carillon"
+      },
+      "play_sos": {
+        "name": "Jouer SOS"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "boil_started": "Chauffe démarrée",
+      "water_ready": "Eau prête (température atteinte)",
+      "lifted_off_base": "Soulevée du socle",
+      "placed_on_base": "Posée sur le socle",
+      "rapid_rise": "Montée rapide de la température (peut-être vide)"
+    }
+  },
+  "services": {
+    "heat_to": {
+      "name": "Chauffer à",
+      "description": "Règle la température de chauffe de la bouilloire et lance la chauffe. Indiquez une température ou un préréglage d'infusion.",
+      "fields": {
+        "temperature": {
+          "name": "Température",
+          "description": "La température à atteindre, dans l'unité de la bouilloire (°C ou °F)."
+        },
+        "preset": {
+          "name": "Préréglage",
+          "description": "Le nom d'un préréglage d'infusion (défini dans Configurer), au lieu d'une température."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Jouer un son",
+      "description": "Joue l'une des mélodies intégrées de la bouilloire.",
+      "fields": {
+        "sound": {
+          "name": "Son",
+          "description": "La mélodie à jouer."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "Bouilloire Fellow injoignable",
+      "description": "La bouilloire à {host} ne répond plus à Home Assistant depuis plus d'une heure. Vérifiez qu'elle est branchée et connectée à votre Wi-Fi, et que son adresse IP n'a pas changé (une réservation DHCP la fixe). Ce message disparaît dès que la bouilloire répond à nouveau."
+    },
+    "cli_muted": {
+      "title": "La CLI de la bouilloire Fellow ne renvoie rien",
+      "description": "La bouilloire à {host} répond, mais sa page CLI ne renvoie aucune sortie. Le micrologiciel 1.2.x fait cela, et cette intégration dépend de la CLI : elle ne peut donc ni lire ni commander la bouilloire. Si la bouilloire s'est mise à jour toute seule, l'intégration bramboe/stagg-ekg-plus-ha prend en charge la 1.2.x par Bluetooth. Ce message disparaît dès que la CLI répond à nouveau."
+    }
+  }
+}

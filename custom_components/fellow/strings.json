@@ -22,6 +22,16 @@
         "data_description": {
           "temperature_unit": "This will also update the kettle's display unit"
         }
+      },
+      "dhcp_confirm": {
+        "title": "Stagg EKG+ found",
+        "description": "A kettle was found at {host}. Choose the temperature unit to add it.",
+        "data": {
+          "temperature_unit": "Temperature Unit"
+        },
+        "data_description": {
+          "temperature_unit": "This will also update the kettle's display unit"
+        }
       }
     },
     "error": {
@@ -29,8 +39,10 @@
       "unknown": "Unexpected error occurred"
     },
     "abort": {
-      "already_configured": "Device is already configured"
-    }
+      "already_configured": "Device is already configured",
+      "cannot_connect": "Found a kettle, but couldn't connect to it."
+    },
+    "flow_title": "{host}"
   },
   "options": {
     "step": {
@@ -42,16 +54,21 @@
           "temp_set_method": "Temperature-setting method",
           "rapid_rise_auto_stop": "Stop heating on rapid temperature rise",
           "rapid_rise_threshold": "Rapid rise threshold (°C/s)",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "brew_presets": "Brew presets"
         },
         "data_description": {
           "temperature_unit": "Changing this will update both Home Assistant and the kettle's display unit",
           "temp_set_method": "Direct uses a single firmware command (fast). Dial emulates the physical dial (slower but compatible with older firmwares).",
           "rapid_rise_auto_stop": "Turn the kettle off when the temperature climbs faster than the threshold, which suggests it is empty or nearly empty.",
           "rapid_rise_threshold": "Rise rate (averaged over 10 s) that counts as rapid. A full kettle rises about 0.5 °C/s and a low fill about 1.5 °C/s. Range 1–10.",
-          "scan_interval": "How often to poll the kettle while it is idle. It is always polled every 5 s while heating or holding. A longer interval means fewer Activity Log entries, but a heat cycle started from the kettle itself takes up to this long to show up (and to be checked for a rapid rise). Range 5–60."
+          "scan_interval": "How often to poll the kettle while it is idle. It is always polled every 5 s while heating or holding. A longer interval means fewer Activity Log entries, but a heat cycle started from the kettle itself takes up to this long to show up (and to be checked for a rapid rise). Range 5–60.",
+          "brew_presets": "Named temperatures for the Brew Preset select, the dashboard card and fellow.heat_to, as \"Name: temperature\" separated by commas or new lines, in the kettle's unit (°C or °F). Converted automatically when you change the unit."
         }
       }
+    },
+    "error": {
+      "invalid_presets": "Couldn't read the brew presets: {error}"
     }
   },
   "selector": {
@@ -66,6 +83,13 @@
         "direct": "Direct (recommended)",
         "dial": "Dial emulation (fallback)"
       }
+    },
+    "sound": {
+      "options": {
+        "chime": "Chime",
+        "sos": "SOS",
+        "rick": "Rick"
+      }
     }
   },
   "entity": {
@@ -76,6 +100,9 @@
           "on": "On base",
           "off": "Off base"
         }
+      },
+      "no_water": {
+        "name": "No Water"
       }
     },
     "water_heater": {
@@ -94,6 +121,124 @@
           }
         }
       }
+    },
+    "select": {
+      "clock_display": {
+        "name": "Clock Display",
+        "state": {
+          "off": "Off",
+          "digital": "Digital",
+          "analog": "Analog"
+        }
+      },
+      "display_language": {
+        "name": "Display Language",
+        "state": {
+          "en": "English",
+          "fr": "Français",
+          "es": "Español",
+          "zh_hans": "简体中文",
+          "zh_hant": "繁體中文",
+          "ko": "한국어",
+          "ja": "日本語"
+        }
+      },
+      "schedule": {
+        "name": "Schedule",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "daily": "Daily"
+        }
+      },
+      "brew_preset": {
+        "name": "Brew Preset"
+      }
+    },
+    "switch": {
+      "pre_boil": {
+        "name": "Pre-boil"
+      },
+      "ready_chime": {
+        "name": "Ready Chime"
+      },
+      "sync_clock": {
+        "name": "Sync Clock"
+      },
+      "energy_saving": {
+        "name": "Energy Saving"
+      }
+    },
+    "number": {
+      "altitude": {
+        "name": "Altitude"
+      },
+      "schedule_temperature": {
+        "name": "Schedule Temperature"
+      }
+    },
+    "time": {
+      "schedule_time": {
+        "name": "Schedule Time"
+      }
+    },
+    "sensor": {
+      "boiling_point": {
+        "name": "Boiling Point"
+      }
+    },
+    "button": {
+      "play_chime": {
+        "name": "Play Chime"
+      },
+      "play_sos": {
+        "name": "Play SOS"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "boil_started": "Boil started",
+      "water_ready": "Water ready (boil reached its target)",
+      "lifted_off_base": "Lifted off the base",
+      "placed_on_base": "Placed on the base",
+      "rapid_rise": "Rapid temperature rise (may be empty)"
+    }
+  },
+  "services": {
+    "heat_to": {
+      "name": "Heat to",
+      "description": "Set the kettle's Heat Up Target and start a boil. Give a temperature or a brew preset.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "What to heat to, in the unit the kettle is set up with (°C or °F)."
+        },
+        "preset": {
+          "name": "Preset",
+          "description": "The name of a brew preset (set under Configure), instead of a temperature."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Play sound",
+      "description": "Play one of the kettle's built-in tunes.",
+      "fields": {
+        "sound": {
+          "name": "Sound",
+          "description": "Which tune to play."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "Fellow kettle unreachable",
+      "description": "The kettle at {host} hasn't answered Home Assistant for over an hour. Check that it's plugged in and on your Wi-Fi, and that its IP address hasn't changed (a DHCP reservation keeps it fixed). This clears itself when the kettle answers again."
+    },
+    "cli_muted": {
+      "title": "Fellow kettle's CLI returns nothing",
+      "description": "The kettle at {host} answers, but its CLI page returns no output. Kettle firmware 1.2.x does this, and this integration relies on the CLI, so it can't read or control the kettle. If the kettle updated itself, the bramboe/stagg-ekg-plus-ha integration supports 1.2.x over Bluetooth. This clears itself if the CLI answers again."
     }
   }
 }

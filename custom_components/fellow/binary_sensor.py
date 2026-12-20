@@ -25,6 +25,7 @@ async def async_setup_entry(
         StaggEKGPowerBinarySensor(coordinator, entry),
         StaggEKGOnBaseBinarySensor(coordinator, entry),
         StaggEKGRapidRiseBinarySensor(coordinator, entry),
+        StaggEKGNoWaterBinarySensor(coordinator, entry),
     ]
 
     async_add_entities(entities)
@@ -166,3 +167,36 @@ class StaggEKGRapidRiseBinarySensor(StaggEKGBinarySensorBase):
             # None, "pending", "stopped" or "failed".
             "stop_status": self.coordinator.auto_stop.status,
         }
+
+
+class StaggEKGNoWaterBinarySensor(StaggEKGBinarySensorBase):
+    """The kettle's own no-water flag (`nw` in its status).
+
+    Unavailable on firmware that doesn't report it. The flag comes from the
+    firmware; Rapid Temperature Rise is the integration's own check.
+    """
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_translation_key = "no_water"
+    _attr_icon = "mdi:water-off"
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the binary sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.entry_id}_no_water"
+
+    def _flag(self) -> bool | None:
+        state = (self.coordinator.data or {}).get("state")
+        return state.no_water if state else None
+
+    @property
+    def available(self) -> bool:
+        """Available while the kettle reports the flag."""
+        return super().available and self._flag() is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return true when the kettle reports no water."""
+        return self._flag()
