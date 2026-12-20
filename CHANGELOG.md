@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
   options flows their config entry.
 - The device page no longer shows a hard-coded firmware version (1.1.76SSP)
   that may not match your kettle.
+- The kettle's mode picker now shows "Heat" and "Keep warm" in English.
+  Automations still use `heat` and `warm`.
 
 ### Changed
 - Uses current Home Assistant APIs: the coordinator is kept in
