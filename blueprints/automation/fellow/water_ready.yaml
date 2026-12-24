@@ -1,0 +1,36 @@
+blueprint:
+  name: "Fellow kettle: water is ready"
+  description: >
+    Run actions (for example, a phone notification) when a boil reaches its
+    target and the kettle starts holding. Fires once per boil: pouring and
+    setting the kettle back down doesn't fire it again.
+  domain: automation
+  source_url: https://github.com/rderewianko/fellow-ekg/blob/main/blueprints/automation/fellow/water_ready.yaml
+  homeassistant:
+    min_version: 2024.11.0
+  input:
+    kettle:
+      name: Kettle
+      selector:
+        device:
+          integration: fellow
+    actions:
+      name: Actions
+      description: What to do when the water is ready.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Kettle
+            message: The water is ready.
+      selector:
+        action: {}
+
+mode: single
+
+triggers:
+  - trigger: device
+    domain: fellow
+    device_id: !input kettle
+    type: water_ready
+
+actions: !input actions

@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.components.water_heater import (
     WaterHeaterEntity,
     WaterHeaterEntityFeature,
@@ -12,10 +14,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature, STATE_OFF
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import AddConfigEntryEntitiesCallback, StaggEKGDataUpdateCoordinator
 from .const import device_info, CONF_TEMPERATURE_UNIT, UNIT_CELSIUS, UNIT_FAHRENHEIT
+from .kettle import SOUNDS
+from .rise import base_mode
 from .switch import KEEP_WARM_HINT
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,6 +38,12 @@ OPERATION_MODE_OFF = "off"
 OPERATION_MODE_HEAT = "heat"
 OPERATION_MODE_WARM = "warm"
 
+SERVICE_HEAT_TO = "heat_to"
+SERVICE_PLAY_SOUND = "play_sound"
+ATTR_TEMPERATURE = "temperature"
+ATTR_PRESET = "preset"
+ATTR_SOUND = "sound"
+
 # Home Assistant renamed the water heater temperature API to native_* (the old
 # names stop working in 2027.11). Older releases only read the old
 # names, so alias them there.
@@ -49,6 +60,21 @@ async def async_setup_entry(
 
     async_add_entities([StaggEKGWaterHeater(coordinator, entry)])
 
+    platform = entity_platform.async_get_current_platform()
+    platform.async_register_entity_service(
+        SERVICE_HEAT_TO,
+        {
+            vol.Exclusive(ATTR_TEMPERATURE, "what"): vol.Coerce(float),
+            vol.Exclusive(ATTR_PRESET, "what"): str,
+        },
+        "async_heat_to",
+    )
+    platform.async_register_entity_service(
+        SERVICE_PLAY_SOUND,
+        {vol.Required(ATTR_SOUND): vol.In(SOUNDS)},
+        "async_play_sound",
+    )
+
 
 class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
     """Representation of a Stagg EKG kettle as a water heater."""
@@ -60,6 +86,9 @@ class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
         | WaterHeaterEntityFeature.OPERATION_MODE
     )
     _attr_operation_list = [OPERATION_MODE_OFF, OPERATION_MODE_HEAT, OPERATION_MODE_WARM]
+    _unrecorded_attributes = frozenset(
+        {"kettle_mode", "time_to_target", "hold_ends", "brew_presets"}
+    )
 
     def __init__(
         self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
@@ -142,10 +171,53 @@ class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
         """
         if not self.coordinator.data or "state" not in self.coordinator.data:
             return None
+        coordinator = self.coordinator
+        state = coordinator.data["state"]
+        hold_ends = coordinator.hold_timer.ends_at(coordinator.hold_minutes)
+        seconds = coordinator.heating.seconds_to_target
         return {
-            "docked": self.coordinator.data["state"].is_docked,
-            "hold_temperature": self._in_unit(self.coordinator.targets.hold_target),
+            "docked": state.is_docked,
+            "hold_temperature": self._in_unit(coordinator.targets.hold_target),
+            # For the dashboard card; not recorded (see _unrecorded_attributes).
+            "kettle_mode": base_mode(state.mode).removeprefix("S_") or None,
+            "time_to_target": None if seconds is None else int(round(seconds)),
+            "hold_ends": hold_ends.isoformat() if hold_ends else None,
+            "brew_presets": coordinator.presets,
         }
+
+    def _to_celsius(self, temperature: float) -> float:
+        if self._unit == UnitOfTemperature.FAHRENHEIT:
+            return (temperature - 32) * 5/9
+        return temperature
+
+    async def async_heat_to(
+        self, temperature: float | None = None, preset: str | None = None
+    ) -> None:
+        """fellow.heat_to: set the Heat Up Target and start a boil.
+
+        Give a temperature, in the unit the kettle is set up with, or the
+        name of a brew preset.
+        """
+        if preset is not None:
+            presets = self.coordinator.presets
+            match = next((n for n in presets if n.casefold() == preset.casefold()), None)
+            if match is None:
+                raise HomeAssistantError(
+                    f"No brew preset {preset!r}; the presets are: {', '.join(presets)}"
+                )
+            temperature = presets[match]
+        if temperature is None:
+            raise HomeAssistantError("Give a temperature or a preset")
+        if not self._attr_min_temp <= temperature <= self._attr_max_temp:
+            raise HomeAssistantError(
+                f"Temperature must be between {self._attr_min_temp} and "
+                f"{self._attr_max_temp} {self._unit}"
+            )
+        await self.coordinator.async_heat_to(self._to_celsius(temperature))
+
+    async def async_play_sound(self, sound: str) -> None:
+        """fellow.play_sound: play a built-in buzzer tune."""
+        await self.coordinator.async_play_sound(sound)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature using batched dial rotation."""
@@ -153,11 +225,7 @@ class StaggEKGWaterHeater(CoordinatorEntity, WaterHeaterEntity):
         if temperature is None:
             return
 
-        # Convert to Celsius if needed
-        if self._unit == UnitOfTemperature.FAHRENHEIT:
-            temp_celsius = (temperature - 32) * 5/9
-        else:
-            temp_celsius = temperature
+        temp_celsius = self._to_celsius(temperature)
 
         # Same as setting Heat Up Target: written to the kettle now, or when a
         # lowered hold ends.

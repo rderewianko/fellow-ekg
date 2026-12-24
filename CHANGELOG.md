@@ -4,7 +4,47 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Device triggers: Boil started, Water ready, Lifted off the base, Placed on
+  the base and Rapid temperature rise. Each boil fires Boil started and Water
+  ready once, even if the kettle is lifted to pour and reheats.
+- `fellow.heat_to` action: set the Heat Up Target and start a boil in one
+  step.
+- Heating Rate and Time to Target sensors, estimated from the last minute of
+  readings while the kettle heats.
+- Kettle settings as configuration entities: Clock Display, Display Language,
+  Pre-boil, Ready Chime and Altitude, read from the kettle about once a
+  minute and checked after each change. A setting the firmware doesn't
+  report is unavailable.
+- Sync Clock switch: keeps the kettle's clock on Home Assistant's local time,
+  including daylight-saving changes. Off by default.
+- Download diagnostics, with the kettle's address and any IP address, MAC
+  address or Wi-Fi setting removed.
+- Blueprints: Water is ready, Possibly empty alert and Boil at a set time.
+- The kettle's own schedule: Schedule (Off, Once or Daily), Schedule Time and
+  Schedule Temperature. The kettle starts the boil itself, so it works while
+  Home Assistant is down.
+- Brew presets, set under Configure: a Brew Preset select sets the Heat Up
+  Target, `fellow.heat_to` takes `preset:`, and the dashboard card shows them.
+  Converted when you change the unit.
+- Energy Saving switch: clock display off, hold at most 15 minutes and
+  pre-boil off, put back when you turn it off (except anything you changed in
+  the meantime).
+- Dashboard card, `custom:fellow-kettle-card`, loaded by the integration.
+- Play Chime and Play SOS buttons, and a `fellow.play_sound` action.
+- No Water (the firmware's own flag) and Boiling Point sensors, where the
+  firmware reports them.
+- The device page shows the kettle's firmware version.
+- Discovery: Home Assistant offers a kettle when it joins the network, and an
+  entry follows its kettle to a new IP address.
+- Repairs issues when the kettle is unreachable for over an hour, or answers
+  with an empty API page (firmware 1.2.x).
+- Dutch, German and French translations.
+- Unit tests run on every pull request, with a translation consistency check.
+
 ### Fixed
+- The manifest version now matches the release (it had stayed at 2.0.0 since
+  v2.0.0).
 - The water heater uses Home Assistant's `native_current_temperature`,
   `native_target_temperature` and `native_temperature_unit`, which removes the
   deprecation warnings logged by recent releases (the old names stop working

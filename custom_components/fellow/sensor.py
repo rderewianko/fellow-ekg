@@ -1,19 +1,21 @@
 """Sensor platform for Stagg EKG integration."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from homeassistant.components.sensor import (
     SensorEntity,
     SensorDeviceClass,
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfTemperature
+from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import AddConfigEntryEntitiesCallback, StaggEKGDataUpdateCoordinator
-from .const import device_info
+from .const import CONF_TEMPERATURE_UNIT, UNIT_FAHRENHEIT, device_info
 from .targets import cooling_label
 
 
@@ -31,6 +33,9 @@ async def async_setup_entry(
         StaggEKGHoldEndsSensor(coordinator, entry),
         StaggEKGModeSensor(coordinator, entry),
         StaggEKGRawStatusSensor(coordinator, entry),
+        StaggEKGHeatingRateSensor(coordinator, entry),
+        StaggEKGTimeToTargetSensor(coordinator, entry),
+        StaggEKGBoilingPointSensor(coordinator, entry),
     ]
 
     async_add_entities(entities)
@@ -242,3 +247,110 @@ class StaggEKGHoldEndsSensor(StaggEKGSensorBase):
         """The end as a local clock time, e.g. "23:06", next to the countdown."""
         ends = self.native_value
         return {"ends_at": dt_util.as_local(ends).strftime("%H:%M") if ends else None}
+
+
+class StaggEKGHeatingRateSensor(StaggEKGSensorBase):
+    """How fast the water is heating, over the last minute of a boil.
+
+    In °C/min, or °F/min if the kettle is set up in Fahrenheit. Unknown
+    when not heating and for the first ~15 s of a boil.
+    """
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:thermometer-chevron-up"
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.entry_id}_heating_rate"
+        self._attr_name = "Heating Rate"
+        self._fahrenheit = entry.data.get(CONF_TEMPERATURE_UNIT) == UNIT_FAHRENHEIT
+        self._attr_native_unit_of_measurement = (
+            "°F/min" if self._fahrenheit else "°C/min"
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the heating rate per minute."""
+        rate = self.coordinator.heating.rate  # °C/s
+        if rate is None:
+            return None
+        per_minute = rate * 60 * (9 / 5 if self._fahrenheit else 1)
+        return round(per_minute, 1)
+
+
+class StaggEKGTimeToTargetSensor(StaggEKGSensorBase):
+    """Estimated time until a boil reaches its target.
+
+    Assumes the last minute's heating rate holds, so it's an estimate; the
+    kettle slows as it nears the target. Unknown when not heating, at the
+    target, or cooling toward it.
+    """
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_suggested_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:timer-outline"
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.entry_id}_time_to_target"
+        self._attr_name = "Time to Target"
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the estimated seconds to target, to the nearest 5 s."""
+        seconds = self.coordinator.heating.seconds_to_target
+        if seconds is None:
+            return None
+        return int(round(seconds / 5) * 5)
+
+    @property
+    def extra_state_attributes(self):
+        """The estimate as a local clock time, e.g. "07:02"."""
+        seconds = self.coordinator.heating.seconds_to_target
+        if seconds is None or self.coordinator.last_poll is None:
+            return {"ready_at": None}
+        ready = self.coordinator.last_poll + timedelta(seconds=seconds)
+        return {"ready_at": dt_util.as_local(ready).strftime("%H:%M")}
+
+
+class StaggEKGBoilingPointSensor(StaggEKGSensorBase):
+    """The boiling point the kettle works out from its Altitude setting.
+
+    Unavailable on firmware that doesn't report it.
+    """
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "boiling_point"
+    _attr_icon = "mdi:thermometer-high"
+
+    def __init__(
+        self, coordinator: StaggEKGDataUpdateCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.entry_id}_boiling_point"
+
+    def _value(self) -> float | None:
+        state = (self.coordinator.data or {}).get("state")
+        return state.boil_point_c if state else None
+
+    @property
+    def available(self) -> bool:
+        """Available while the kettle reports it."""
+        return super().available and self._value() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the boiling point."""
+        value = self._value()
+        return round(value, 1) if value is not None else None

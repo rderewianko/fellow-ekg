@@ -7,6 +7,7 @@ import re
 from typing import Optional
 from dataclasses import dataclass
 
+from . import settings as kettle_settings
 from .rise import is_heating_mode, is_holding_mode
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +39,10 @@ class KettleResponseError(KettleTransientError):
     """Raised when the kettle's response can't be parsed (missing fields)."""
 
 
+class KettleCliMutedError(KettleResponseError):
+    """The kettle answered with an empty CLI page: firmware 1.2.x mutes it."""
+
+
 class KettleWakeError(Exception):
     """The kettle could not be turned on in a way that lights the display."""
 
@@ -48,6 +53,9 @@ class KettleSettingError(Exception):
 
 # Hold durations the kettle's own hold menu offers, in minutes.
 HOLD_MINUTES_OPTIONS = (15, 30, 45, 60)
+
+# Built-in buzzer tunes (`buz <name>`).
+SOUNDS = ("chime", "sos", "rick")
 
 
 class KettleStopError(Exception):
@@ -75,6 +83,11 @@ class KettleState:
     warming: bool
     screen_name: Optional[str] = None  # Current screen showing
     raw: str = ""  # `state` response text, HTML wrapper stripped
+    # The firmware's no-water flag (`nw` in the `ketl=` line); None if not
+    # reported.
+    no_water: Optional[bool] = None
+    # Altitude-adjusted boiling point (`temprB`), °C; None if not reported.
+    boil_point_c: Optional[float] = None
 
     @property
     def is_heating(self) -> bool:
@@ -179,6 +192,8 @@ class StaggEKGClient:
 
         # Parse the response
         mode_match = re.search(r'mode=(\S+)', response)
+        if not mode_match and kettle_settings.cli_output_missing(response):
+            raise KettleCliMutedError("The kettle's CLI returned no output")
         if not mode_match:
             # Treat a malformed response the same as a transient timeout —
             # the kettle occasionally returns truncated data and there's no
@@ -199,9 +214,18 @@ class StaggEKGClient:
         ble_match = re.search(r'ble conn=(\d+)', response)
         heating_match = re.search(r'ho\s+(\d+)', response)
         warming_match = re.search(r'wd\s+(\d+)', response)
+        no_water_match = re.search(r'\bnw\s+(\d+)', response)
+        boil_point_match = re.search(r'temprB\s*=\s*(-?[\d.]+)', response)
+        mode = mode_match.group(1)
+        if no_water_match:
+            no_water: Optional[bool] = no_water_match.group(1) != "0"
+        elif "NOWATER" in mode.upper():
+            no_water = True
+        else:
+            no_water = None
 
         return KettleState(
-            mode=mode_match.group(1),
+            mode=mode,
             screen_name=screen_match.group(1).strip() if screen_match else None,
             raw="\n".join(
                 line.strip() for line in response.splitlines()
@@ -214,6 +238,10 @@ class StaggEKGClient:
             ble_connected=bool(int(ble_match.group(1))) if ble_match else False,
             heating=bool(int(heating_match.group(1))) if heating_match else False,
             warming=bool(int(warming_match.group(1))) if warming_match else False,
+            no_water=no_water,
+            boil_point_c=(
+                float(boil_point_match.group(1)) if boil_point_match else None
+            ),
         )
 
     def heat_on(self) -> str:
@@ -387,13 +415,16 @@ class StaggEKGClient:
             )
         return actual_c
 
+    def get_settings(self) -> dict:
+        """The kettle's saved settings (`prtsettings`), as {key: value} strings."""
+        return kettle_settings.parse_settings(self._send_command("prtsettings"))
+
     def get_hold_minutes(self) -> Optional[int]:
         """How long the kettle holds temperature after a boil, in minutes."""
-        match = re.search(r"st: hold=(\d+)", self._send_command("prtsettings"))
-        return int(match.group(1)) if match else None
+        return kettle_settings.get_int(self.get_settings(), kettle_settings.HOLD)
 
-    def set_hold_minutes(self, minutes: int) -> int:
-        """Set the hold duration and check that it took.
+    def set_hold_minutes(self, minutes: int) -> dict:
+        """Set the hold duration and check that it took; returns the settings.
 
         Only the values the kettle's hold menu offers are accepted. The
         kettle's display shows the new value straight away.
@@ -402,13 +433,113 @@ class StaggEKGClient:
             raise ValueError(
                 f"Hold must be one of {HOLD_MINUTES_OPTIONS} minutes, not {minutes}"
             )
-        self._send_command(f"setsetting hold {minutes}")
-        actual = self.get_hold_minutes()
-        if actual != minutes:
+        return self.write_setting(kettle_settings.HOLD, minutes)
+
+    def write_setting(self, key: str, value: int) -> dict:
+        """`setsetting <key> <value>`, then check it read back. Returns the settings."""
+        return self._write_and_check(f"setsetting {key} {int(value)}", key, int(value))
+
+    def _write_and_check(self, cmd: str, key: str, expected: int) -> dict:
+        self._send_command(cmd)
+        settings = self.get_settings()
+        actual = kettle_settings.get_int(settings, key)
+        if actual != expected:
             raise KettleSettingError(
-                f"Kettle reports hold={actual} after setting it to {minutes}"
+                f"Kettle reports {key}={settings.get(key)!r} after setting it to {expected}"
             )
-        return actual
+        return settings
+
+    def set_clock_mode(self, mode: str) -> dict:
+        """Show the clock as "off", "digital" or "analog" while the kettle is idle.
+
+        Digital and analog have their own commands, which also redraw the
+        screen; off is a plain setting, so the screen is refreshed after it.
+        """
+        index = kettle_settings.option_index(kettle_settings.CLOCK_MODES, mode)
+        if mode == "digital":
+            return self._write_and_check("setdigital", kettle_settings.CLOCK_MODE, index)
+        if mode == "analog":
+            return self._write_and_check("setanalog", kettle_settings.CLOCK_MODE, index)
+        settings = self.write_setting(kettle_settings.CLOCK_MODE, index)
+        self._refresh_screen()
+        return settings
+
+    def set_altitude_m(self, meters: float) -> dict:
+        """Set the altitude (for the boiling point) in meters, and check it.
+
+        `setaltitudem` fixes the unit as meters; `setsetting altitude` would
+        keep whichever unit was set last.
+        """
+        meters = int(round(meters))
+        self._send_command(f"setaltitudem {meters}")
+        settings = self.get_settings()
+        actual = kettle_settings.get_altitude_m(settings)
+        # A reading in feet converts back to within a meter or so.
+        if actual is None or abs(actual - meters) > 2:
+            raise KettleSettingError(
+                f"Kettle reports altitude={settings.get(kettle_settings.ALTITUDE)!r} "
+                f"after setting it to {meters} m"
+            )
+        return settings
+
+    def apply_setting(self, key: str, value: int) -> dict:
+        """Write one setting the way the kettle expects; returns the settings.
+
+        Clock display uses its own commands; everything else `setsetting`.
+        """
+        if key == kettle_settings.CLOCK_MODE:
+            return self.set_clock_mode(kettle_settings.CLOCK_MODES[value])
+        return self.write_setting(key, value)
+
+    def set_schedule_mode(self, mode: str) -> dict:
+        """Turn the kettle's own schedule off, or on once or daily."""
+        index = kettle_settings.option_index(kettle_settings.SCHEDULE_MODES, mode)
+        self._send_command(
+            f"setsetting {kettle_settings.SCHEDULE_REPEAT} {int(mode == 'daily')}"
+        )
+        settings = self.write_setting(kettle_settings.SCHEDULE_MODE, index)
+        self._refresh_screen()
+        return settings
+
+    def set_schedule_time(self, hour: int, minute: int) -> dict:
+        """Set when the kettle's schedule starts a boil (24-hour)."""
+        encoded = kettle_settings.encode_schedule_time(hour, minute)
+        self._send_command(f"setsetting {kettle_settings.SCHEDULE_TIME} {encoded}")
+        settings = self.get_settings()
+        actual = kettle_settings.get_schedule_time(settings)
+        if actual != (hour, minute):
+            raise KettleSettingError(
+                f"Kettle reports schedule time {actual} after setting {hour:02d}:{minute:02d}"
+            )
+        self._refresh_screen()
+        return settings
+
+    def set_schedule_temp_c(self, celsius: float) -> dict:
+        """Set what the kettle's schedule heats to; stored as whole °F."""
+        return self.write_setting(
+            kettle_settings.SCHEDULE_TEMP_F, kettle_settings.c_to_whole_f(celsius)
+        )
+
+    def _refresh_screen(self) -> None:
+        """Redraw the idle screen after a change it shows; best effort."""
+        try:
+            self._send_command("refresh 2")
+        except Exception as err:  # pylint: disable=broad-except
+            _LOGGER.debug("Couldn't refresh the kettle screen: %s", err)
+
+    def play_sound(self, sound: str) -> str:
+        """Play one of the kettle's built-in buzzer tunes."""
+        if sound not in SOUNDS:
+            raise ValueError(f"Sound must be one of {SOUNDS}, not {sound!r}")
+        return self._send_command(f"buz {sound}")
+
+    def get_firmware_version(self) -> Optional[str]:
+        """The kettle's firmware version, e.g. 1.1.76SSP; None if not reported."""
+        return kettle_settings.parse_firmware_version(self._send_command("fwinfo"))
+
+    def set_clock(self, hour: int, minute: int, second: int = 0) -> str:
+        """Set the kettle's clock (24-hour)."""
+        return self._send_command(f"setclock {int(hour)} {int(minute)} {int(second)}")
 
     def set_guide_mode(self, enabled: bool) -> str:
         """Enable or disable guide mode."""

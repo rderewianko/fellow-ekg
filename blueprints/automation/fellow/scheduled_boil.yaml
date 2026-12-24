@@ -1,0 +1,73 @@
+blueprint:
+  name: "Fellow kettle: boil at a set time"
+  description: >
+    Start a boil to a chosen temperature at a set time on chosen days, for
+    example so the water is ready when you wake up. Skipped if the kettle
+    isn't on its base. Fill the kettle the night before.
+  domain: automation
+  source_url: https://github.com/rderewianko/fellow-ekg/blob/main/blueprints/automation/fellow/scheduled_boil.yaml
+  homeassistant:
+    min_version: 2024.11.0
+  input:
+    kettle:
+      name: Kettle
+      description: The kettle's water heater entity.
+      selector:
+        entity:
+          integration: fellow
+          domain: water_heater
+    on_base:
+      name: On Base sensor
+      description: The kettle's On Base binary sensor.
+      selector:
+        entity:
+          integration: fellow
+          domain: binary_sensor
+    time:
+      name: Time
+      selector:
+        time: {}
+    days:
+      name: Days
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - { label: Monday, value: mon }
+            - { label: Tuesday, value: tue }
+            - { label: Wednesday, value: wed }
+            - { label: Thursday, value: thu }
+            - { label: Friday, value: fri }
+            - { label: Saturday, value: sat }
+            - { label: Sunday, value: sun }
+    temperature:
+      name: Temperature
+      description: In the unit the kettle is set up with (°C or °F).
+      default: 96
+      selector:
+        number:
+          min: 40
+          max: 212
+          step: 0.5
+          mode: box
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: time
+    weekday: !input days
+  - condition: state
+    entity_id: !input on_base
+    state: "on"
+
+actions:
+  - action: fellow.heat_to
+    target:
+      entity_id: !input kettle
+    data:
+      temperature: !input temperature

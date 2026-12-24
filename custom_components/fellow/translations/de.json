@@ -1,0 +1,244 @@
+{
+  "config": {
+    "step": {
+      "pick": {
+        "title": "Stagg EKG+ in deinem Netzwerk gefunden",
+        "description": "Wähle einen gefundenen Wasserkocher oder „IP manuell eingeben“, um die Adresse selbst einzutippen.",
+        "data": {
+          "host": "Wasserkocher",
+          "temperature_unit": "Temperatureinheit"
+        },
+        "data_description": {
+          "temperature_unit": "Ändert auch die Einheit auf dem Display des Wasserkochers"
+        }
+      },
+      "manual": {
+        "title": "Stagg EKG+ einrichten",
+        "description": "Gib die IP-Adresse deines Stagg EKG+ ein und wähle deine Temperatureinheit.",
+        "data": {
+          "host": "IP-Adresse",
+          "temperature_unit": "Temperatureinheit"
+        },
+        "data_description": {
+          "temperature_unit": "Ändert auch die Einheit auf dem Display des Wasserkochers"
+        }
+      },
+      "dhcp_confirm": {
+        "title": "Stagg EKG+ gefunden",
+        "description": "Unter {host} wurde ein Wasserkocher gefunden. Wähle die Temperatureinheit, um ihn hinzuzufügen.",
+        "data": {
+          "temperature_unit": "Temperatureinheit"
+        },
+        "data_description": {
+          "temperature_unit": "Ändert auch die Einheit auf dem Display des Wasserkochers"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum Wasserkocher fehlgeschlagen. Prüfe die IP-Adresse und ob der Wasserkocher eingeschaltet und mit deinem Netzwerk verbunden ist.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten"
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet",
+      "cannot_connect": "Wasserkocher gefunden, aber keine Verbindung möglich."
+    },
+    "flow_title": "{host}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stagg EKG+-Optionen",
+        "description": "Einstellungen deines Wasserkochers",
+        "data": {
+          "temperature_unit": "Temperatureinheit",
+          "temp_set_method": "Methode zum Einstellen der Temperatur",
+          "rapid_rise_auto_stop": "Heizen bei schnellem Temperaturanstieg stoppen",
+          "rapid_rise_threshold": "Schwelle für schnellen Anstieg (°C/s)",
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "brew_presets": "Brüh-Voreinstellungen"
+        },
+        "data_description": {
+          "temperature_unit": "Ändert die Einheit in Home Assistant und auf dem Display des Wasserkochers",
+          "temp_set_method": "Direkt nutzt einen einzelnen Firmware-Befehl (schnell). Drehregler ahmt den echten Regler nach (langsamer, funktioniert aber mit älterer Firmware).",
+          "rapid_rise_auto_stop": "Schaltet den Wasserkocher aus, wenn die Temperatur schneller als die Schwelle steigt; das deutet darauf hin, dass er (fast) leer ist.",
+          "rapid_rise_threshold": "Anstiegsrate (über 10 s gemittelt), die als schnell gilt. Ein voller Wasserkocher steigt um etwa 0,5 °C/s, ein fast leerer um etwa 1,5 °C/s. Bereich 1–10.",
+          "scan_interval": "Wie oft der Wasserkocher im Leerlauf abgefragt wird. Beim Heizen oder Warmhalten immer alle 5 s. Ein längeres Intervall bedeutet weniger Logbucheinträge, aber ein am Wasserkocher selbst gestarteter Heizvorgang erscheint erst nach bis zu dieser Zeit (und wird erst dann auf schnellen Anstieg geprüft). Bereich 5–60.",
+          "brew_presets": "Benannte Temperaturen für die Auswahl Brüh-Voreinstellung, die Dashboard-Karte und fellow.heat_to, als „Name: Temperatur“, getrennt durch Kommas oder Zeilenumbrüche, in der Einheit des Wasserkochers (°C oder °F). Werden beim Wechsel der Einheit automatisch umgerechnet."
+        }
+      }
+    },
+    "error": {
+      "invalid_presets": "Die Brüh-Voreinstellungen konnten nicht gelesen werden: {error}"
+    }
+  },
+  "selector": {
+    "temperature_unit": {
+      "options": {
+        "celsius": "Celsius (°C)",
+        "fahrenheit": "Fahrenheit (°F)"
+      }
+    },
+    "temp_set_method": {
+      "options": {
+        "direct": "Direkt (empfohlen)",
+        "dial": "Drehregler nachahmen (Ausweichlösung)"
+      }
+    },
+    "sound": {
+      "options": {
+        "chime": "Glocke",
+        "sos": "SOS",
+        "rick": "Rick"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "on_base": {
+        "name": "Auf Sockel",
+        "state": {
+          "on": "Auf Sockel",
+          "off": "Vom Sockel"
+        }
+      },
+      "no_water": {
+        "name": "Kein Wasser"
+      }
+    },
+    "water_heater": {
+      "kettle": {
+        "name": "Wasserkocher",
+        "state": {
+          "heat": "Heizen",
+          "warm": "Warmhalten"
+        },
+        "state_attributes": {
+          "operation_mode": {
+            "state": {
+              "heat": "Heizen",
+              "warm": "Warmhalten"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "clock_display": {
+        "name": "Uhranzeige",
+        "state": {
+          "off": "Aus",
+          "digital": "Digital",
+          "analog": "Analog"
+        }
+      },
+      "display_language": {
+        "name": "Displaysprache",
+        "state": {
+          "en": "English",
+          "fr": "Français",
+          "es": "Español",
+          "zh_hans": "简体中文",
+          "zh_hant": "繁體中文",
+          "ko": "한국어",
+          "ja": "日本語"
+        }
+      },
+      "schedule": {
+        "name": "Zeitplan",
+        "state": {
+          "off": "Aus",
+          "once": "Einmal",
+          "daily": "Täglich"
+        }
+      },
+      "brew_preset": {
+        "name": "Brüh-Voreinstellung"
+      }
+    },
+    "switch": {
+      "pre_boil": {
+        "name": "Vorkochen"
+      },
+      "ready_chime": {
+        "name": "Fertig-Signal"
+      },
+      "sync_clock": {
+        "name": "Uhr synchronisieren"
+      },
+      "energy_saving": {
+        "name": "Energiesparen"
+      }
+    },
+    "number": {
+      "altitude": {
+        "name": "Höhe"
+      },
+      "schedule_temperature": {
+        "name": "Zeitplan-Temperatur"
+      }
+    },
+    "time": {
+      "schedule_time": {
+        "name": "Zeitplan-Uhrzeit"
+      }
+    },
+    "sensor": {
+      "boiling_point": {
+        "name": "Siedepunkt"
+      }
+    },
+    "button": {
+      "play_chime": {
+        "name": "Glocke abspielen"
+      },
+      "play_sos": {
+        "name": "SOS abspielen"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "boil_started": "Kochen gestartet",
+      "water_ready": "Wasser fertig (Zieltemperatur erreicht)",
+      "lifted_off_base": "Vom Sockel genommen",
+      "placed_on_base": "Auf den Sockel gestellt",
+      "rapid_rise": "Schneller Temperaturanstieg (evtl. leer)"
+    }
+  },
+  "services": {
+    "heat_to": {
+      "name": "Aufheizen auf",
+      "description": "Setzt die Aufheiztemperatur des Wasserkochers und startet das Kochen. Gib eine Temperatur oder eine Brüh-Voreinstellung an.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Worauf aufgeheizt wird, in der Einheit des Wasserkochers (°C oder °F)."
+        },
+        "preset": {
+          "name": "Voreinstellung",
+          "description": "Der Name einer Brüh-Voreinstellung (unter Konfigurieren festgelegt) statt einer Temperatur."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Ton abspielen",
+      "description": "Spielt eine der eingebauten Melodien des Wasserkochers ab.",
+      "fields": {
+        "sound": {
+          "name": "Ton",
+          "description": "Welche Melodie abgespielt wird."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "Fellow-Wasserkocher nicht erreichbar",
+      "description": "Der Wasserkocher unter {host} hat seit über einer Stunde nicht auf Home Assistant geantwortet. Prüfe, ob er eingesteckt und mit deinem WLAN verbunden ist und ob sich seine IP-Adresse nicht geändert hat (eine DHCP-Reservierung hält sie fest). Dies verschwindet von selbst, sobald der Wasserkocher wieder antwortet."
+    },
+    "cli_muted": {
+      "title": "CLI des Fellow-Wasserkochers liefert nichts",
+      "description": "Der Wasserkocher unter {host} antwortet, aber seine CLI-Seite liefert keine Ausgabe. Firmware 1.2.x verhält sich so, und diese Integration ist auf die CLI angewiesen, kann den Wasserkocher also weder auslesen noch steuern. Falls sich der Wasserkocher selbst aktualisiert hat: Die Integration bramboe/stagg-ekg-plus-ha unterstützt 1.2.x über Bluetooth. Dies verschwindet von selbst, sobald die CLI wieder antwortet."
+    }
+  }
+}

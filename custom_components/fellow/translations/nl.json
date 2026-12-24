@@ -1,0 +1,244 @@
+{
+  "config": {
+    "step": {
+      "pick": {
+        "title": "Stagg EKG+ gevonden op je netwerk",
+        "description": "Kies een gevonden waterkoker, of kies 'IP handmatig invoeren' om het adres zelf in te typen.",
+        "data": {
+          "host": "Waterkoker",
+          "temperature_unit": "Temperatuureenheid"
+        },
+        "data_description": {
+          "temperature_unit": "Dit past ook de eenheid op het display van de waterkoker aan"
+        }
+      },
+      "manual": {
+        "title": "Stagg EKG+ instellen",
+        "description": "Voer het IP-adres van je Stagg EKG+ in en kies je temperatuureenheid.",
+        "data": {
+          "host": "IP-adres",
+          "temperature_unit": "Temperatuureenheid"
+        },
+        "data_description": {
+          "temperature_unit": "Dit past ook de eenheid op het display van de waterkoker aan"
+        }
+      },
+      "dhcp_confirm": {
+        "title": "Stagg EKG+ gevonden",
+        "description": "Er is een waterkoker gevonden op {host}. Kies de temperatuureenheid om hem toe te voegen.",
+        "data": {
+          "temperature_unit": "Temperatuureenheid"
+        },
+        "data_description": {
+          "temperature_unit": "Dit past ook de eenheid op het display van de waterkoker aan"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan geen verbinding maken met de waterkoker. Controleer het IP-adres en of de waterkoker aan staat en met je netwerk is verbonden.",
+      "unknown": "Er is een onverwachte fout opgetreden"
+    },
+    "abort": {
+      "already_configured": "Apparaat is al geconfigureerd",
+      "cannot_connect": "Waterkoker gevonden, maar er kon geen verbinding worden gemaakt."
+    },
+    "flow_title": "{host}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stagg EKG+-opties",
+        "description": "Stel je waterkoker in",
+        "data": {
+          "temperature_unit": "Temperatuureenheid",
+          "temp_set_method": "Methode voor temperatuur instellen",
+          "rapid_rise_auto_stop": "Stop met verwarmen bij snelle temperatuurstijging",
+          "rapid_rise_threshold": "Drempel snelle stijging (°C/s)",
+          "scan_interval": "Pollinginterval (seconden)",
+          "brew_presets": "Zetvoorkeuzes"
+        },
+        "data_description": {
+          "temperature_unit": "Dit past zowel Home Assistant als de eenheid op het display van de waterkoker aan",
+          "temp_set_method": "Direct gebruikt één firmwareopdracht (snel). Draaiknop bootst de fysieke knop na (langzamer, maar werkt ook met oudere firmware).",
+          "rapid_rise_auto_stop": "Zet de waterkoker uit als de temperatuur sneller stijgt dan de drempel; dat wijst erop dat hij (bijna) leeg is.",
+          "rapid_rise_threshold": "Stijgsnelheid (gemiddeld over 10 s) die als snel telt. Een volle waterkoker stijgt ongeveer 0,5 °C/s, een bijna lege ongeveer 1,5 °C/s. Bereik 1–10.",
+          "scan_interval": "Hoe vaak de waterkoker wordt bevraagd als hij niets doet. Tijdens verwarmen of warmhouden altijd elke 5 s. Een langer interval geeft minder logboekregels, maar een verwarming die op de waterkoker zelf is gestart, verschijnt pas na maximaal zo lang (en wordt dan pas gecontroleerd op snelle stijging). Bereik 5–60.",
+          "brew_presets": "Temperaturen met een naam voor de keuzelijst Zetvoorkeuze, de dashboardkaart en fellow.heat_to, als \"Naam: temperatuur\" gescheiden door komma's of nieuwe regels, in de eenheid van de waterkoker (°C of °F). Wordt automatisch omgerekend als je de eenheid wijzigt."
+        }
+      }
+    },
+    "error": {
+      "invalid_presets": "Kan de zetvoorkeuzes niet lezen: {error}"
+    }
+  },
+  "selector": {
+    "temperature_unit": {
+      "options": {
+        "celsius": "Celsius (°C)",
+        "fahrenheit": "Fahrenheit (°F)"
+      }
+    },
+    "temp_set_method": {
+      "options": {
+        "direct": "Direct (aanbevolen)",
+        "dial": "Draaiknop nabootsen (terugval)"
+      }
+    },
+    "sound": {
+      "options": {
+        "chime": "Belletje",
+        "sos": "SOS",
+        "rick": "Rick"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "on_base": {
+        "name": "Op voet",
+        "state": {
+          "on": "Op voet",
+          "off": "Van voet"
+        }
+      },
+      "no_water": {
+        "name": "Geen water"
+      }
+    },
+    "water_heater": {
+      "kettle": {
+        "name": "Waterkoker",
+        "state": {
+          "heat": "Verwarmen",
+          "warm": "Warmhouden"
+        },
+        "state_attributes": {
+          "operation_mode": {
+            "state": {
+              "heat": "Verwarmen",
+              "warm": "Warmhouden"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "clock_display": {
+        "name": "Klokweergave",
+        "state": {
+          "off": "Uit",
+          "digital": "Digitaal",
+          "analog": "Analoog"
+        }
+      },
+      "display_language": {
+        "name": "Displaytaal",
+        "state": {
+          "en": "English",
+          "fr": "Français",
+          "es": "Español",
+          "zh_hans": "简体中文",
+          "zh_hant": "繁體中文",
+          "ko": "한국어",
+          "ja": "日本語"
+        }
+      },
+      "schedule": {
+        "name": "Planning",
+        "state": {
+          "off": "Uit",
+          "once": "Eenmalig",
+          "daily": "Dagelijks"
+        }
+      },
+      "brew_preset": {
+        "name": "Zetvoorkeuze"
+      }
+    },
+    "switch": {
+      "pre_boil": {
+        "name": "Voorkoken"
+      },
+      "ready_chime": {
+        "name": "Klaar-signaal"
+      },
+      "sync_clock": {
+        "name": "Klok synchroniseren"
+      },
+      "energy_saving": {
+        "name": "Energiebesparing"
+      }
+    },
+    "number": {
+      "altitude": {
+        "name": "Hoogte"
+      },
+      "schedule_temperature": {
+        "name": "Planningstemperatuur"
+      }
+    },
+    "time": {
+      "schedule_time": {
+        "name": "Planningstijd"
+      }
+    },
+    "sensor": {
+      "boiling_point": {
+        "name": "Kookpunt"
+      }
+    },
+    "button": {
+      "play_chime": {
+        "name": "Belletje afspelen"
+      },
+      "play_sos": {
+        "name": "SOS afspelen"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "boil_started": "Koken gestart",
+      "water_ready": "Water klaar (doeltemperatuur bereikt)",
+      "lifted_off_base": "Van de voet getild",
+      "placed_on_base": "Op de voet gezet",
+      "rapid_rise": "Snelle temperatuurstijging (mogelijk leeg)"
+    }
+  },
+  "services": {
+    "heat_to": {
+      "name": "Verwarmen tot",
+      "description": "Stel de opwarmtemperatuur van de waterkoker in en start met koken. Geef een temperatuur of een zetvoorkeuze op.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatuur",
+          "description": "Waartoe verwarmd wordt, in de eenheid van de waterkoker (°C of °F)."
+        },
+        "preset": {
+          "name": "Voorkeuze",
+          "description": "De naam van een zetvoorkeuze (in te stellen onder Configureren), in plaats van een temperatuur."
+        }
+      }
+    },
+    "play_sound": {
+      "name": "Geluid afspelen",
+      "description": "Speel een van de ingebouwde melodieën van de waterkoker af.",
+      "fields": {
+        "sound": {
+          "name": "Geluid",
+          "description": "Welke melodie er wordt afgespeeld."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unreachable": {
+      "title": "Fellow-waterkoker onbereikbaar",
+      "description": "De waterkoker op {host} reageert al meer dan een uur niet op Home Assistant. Controleer of hij is aangesloten en met je wifi is verbonden, en of zijn IP-adres niet is veranderd (een DHCP-reservering houdt het vast). Dit verdwijnt vanzelf zodra de waterkoker weer reageert."
+    },
+    "cli_muted": {
+      "title": "CLI van de Fellow-waterkoker geeft niets terug",
+      "description": "De waterkoker op {host} reageert, maar zijn CLI-pagina geeft geen uitvoer. Firmware 1.2.x doet dit, en deze integratie is afhankelijk van de CLI, dus de waterkoker kan niet worden uitgelezen of bediend. Als de waterkoker zichzelf heeft bijgewerkt: de integratie bramboe/stagg-ekg-plus-ha ondersteunt 1.2.x via Bluetooth. Dit verdwijnt vanzelf als de CLI weer antwoordt."
+    }
+  }
+}

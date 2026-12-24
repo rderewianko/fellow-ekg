@@ -43,7 +43,11 @@ async def async_setup_entry(
     """Set up Stagg EKG buttons."""
     coordinator: StaggEKGDataUpdateCoordinator = entry.runtime_data
 
-    async_add_entities([StaggEKGEmergencyStopButton(coordinator, entry)])
+    async_add_entities([
+        StaggEKGEmergencyStopButton(coordinator, entry),
+        StaggEKGSoundButton(coordinator, entry, "chime", "mdi:bell-ring"),
+        StaggEKGSoundButton(coordinator, entry, "sos", "mdi:alarm-light-outline"),
+    ])
 
 
 class StaggEKGEmergencyStopButton(CoordinatorEntity, ButtonEntity):
@@ -106,3 +110,33 @@ class StaggEKGEmergencyStopButton(CoordinatorEntity, ButtonEntity):
             title=NOTIFICATION_TITLE,
             notification_id=f"{DOMAIN}_{self._entry.entry_id}_emergency_stop",
         )
+
+
+class StaggEKGSoundButton(CoordinatorEntity, ButtonEntity):
+    """Play a built-in buzzer tune: handy for finding the kettle, or as an alert."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: StaggEKGDataUpdateCoordinator,
+        entry: ConfigEntry,
+        sound: str,
+        icon: str,
+    ) -> None:
+        """Initialize the button."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._sound = sound
+        self._attr_translation_key = f"play_{sound}"
+        self._attr_unique_id = f"{entry.entry_id}_play_{sound}"
+        self._attr_icon = icon
+
+    @property
+    def device_info(self):
+        """Return device information."""
+        return device_info(self._entry.entry_id)
+
+    async def async_press(self) -> None:
+        """Play the tune."""
+        await self.coordinator.async_play_sound(self._sound)

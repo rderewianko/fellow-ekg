@@ -1,0 +1,35 @@
+heat_to:
+  target:
+    entity:
+      integration: fellow
+      domain: water_heater
+  fields:
+    temperature:
+      example: 93
+      selector:
+        number:
+          min: 40
+          max: 212
+          step: 0.5
+          mode: box
+    preset:
+      example: Green tea
+      selector:
+        text:
+
+play_sound:
+  target:
+    entity:
+      integration: fellow
+      domain: water_heater
+  fields:
+    sound:
+      required: true
+      example: chime
+      selector:
+        select:
+          translation_key: sound
+          options:
+            - chime
+            - sos
+            - rick

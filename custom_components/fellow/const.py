@@ -26,6 +26,9 @@ MAX_TEMP_F = 212  # Maximum in Fahrenheit (boiling point)
 MIN_VALUE_2C = 80   # 40°C * 2
 MAX_VALUE_2C = 200  # 100°C * 2
 
+# Brew presets ("Name: temp, ..."), in the kettle's unit; see presets.py
+CONF_BREW_PRESETS = "brew_presets"
+
 # Polling
 CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_INTERVAL = 5  # seconds
@@ -41,6 +44,8 @@ MIN_RAPID_RISE_THRESHOLD = 1.0
 MAX_RAPID_RISE_THRESHOLD = 10.0
 EVENT_RAPID_RISE = f"{DOMAIN}_rapid_rise"
 EVENT_RAPID_RISE_STOP_FAILED = f"{DOMAIN}_rapid_rise_stop_failed"
+# Device trigger events; `type` is one of events.TRIGGER_TYPES.
+EVENT_FELLOW = f"{DOMAIN}_event"
 
 
 def device_info(entry_id: str) -> dict:

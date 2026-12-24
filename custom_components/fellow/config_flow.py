@@ -12,8 +12,16 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import selector
+from homeassistant.helpers.device_registry import format_mac
+
+try:  # Home Assistant 2025.1+
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+except ImportError:
+    from homeassistant.components.dhcp import DhcpServiceInfo
 
 from .const import (
+    CONF_BREW_PRESETS,
     CONF_RAPID_RISE_AUTO_STOP,
     CONF_RAPID_RISE_THRESHOLD,
     CONF_SCAN_INTERVAL,
@@ -34,6 +42,13 @@ from .const import (
 )
 from .discovery import discover_kettles
 from .kettle import StaggEKGClient
+from .presets import (
+    DEFAULT_PRESETS_C,
+    DEFAULT_PRESETS_F,
+    PresetError,
+    convert_presets,
+    parse_presets,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +92,56 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize config flow state."""
         self._discovered: list[str] = []
+        self._dhcp_host: str | None = None
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """A kettle (hostname EKG-...) joined the network.
+
+        Its MAC address becomes the entry's unique id, so a new IP address is
+        picked up by the existing entry instead of offered as a new kettle.
+        """
+        host = discovery_info.ip
+        await self.async_set_unique_id(format_mac(discovery_info.macaddress))
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        # Entries made before discovery existed have no unique id: match them
+        # by address, and give them the MAC for next time.
+        for entry in self._async_current_entries(include_ignore=False):
+            if entry.data.get(CONF_HOST) == host:
+                if entry.unique_id is None:
+                    self.hass.config_entries.async_update_entry(
+                        entry, unique_id=self.unique_id
+                    )
+                return self.async_abort(reason="already_configured")
+        try:
+            await validate_input(self.hass, {CONF_HOST: host})
+        except CannotConnect:
+            return self.async_abort(reason="cannot_connect")
+        self._dhcp_host = host
+        self.context["title_placeholders"] = {"host": host}
+        return await self.async_step_dhcp_confirm()
+
+    async def async_step_dhcp_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the temperature unit, then add the discovered kettle."""
+        if user_input is not None:
+            data = {CONF_HOST: self._dhcp_host, **user_input}
+            return self.async_create_entry(
+                title=f"Stagg EKG+ ({self._dhcp_host})", data=data
+            )
+        return self.async_show_form(
+            step_id="dhcp_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_TEMPERATURE_UNIT, default=UNIT_CELSIUS): vol.In(
+                        [UNIT_CELSIUS, UNIT_FAHRENHEIT]
+                    ),
+                }
+            ),
+            description_placeholders={"host": self._dhcp_host},
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -162,10 +227,24 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Manage the options."""
+        errors: dict[str, str] = {}
+        placeholders = {"error": ""}
         if user_input is not None:
             # Update kettle units if changed
             new_unit = user_input[CONF_TEMPERATURE_UNIT]
             current_unit = self.config_entry.data.get(CONF_TEMPERATURE_UNIT, UNIT_CELSIUS)
+            presets = user_input.get(CONF_BREW_PRESETS, "")
+            if new_unit != current_unit:
+                # Presets are in the kettle's unit: convert them with it.
+                presets = convert_presets(presets, new_unit == UNIT_FAHRENHEIT)
+            limits = (104, 212) if new_unit == UNIT_FAHRENHEIT else (40, 100)
+            try:
+                parse_presets(presets, *limits)
+            except PresetError as err:
+                errors[CONF_BREW_PRESETS] = "invalid_presets"
+                placeholders["error"] = str(err)
+        if user_input is not None and not errors:
+            user_input = {**user_input, CONF_BREW_PRESETS: presets}
 
             if new_unit != current_unit:
                 # Update the kettle's unit setting
@@ -185,18 +264,24 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             )
             return self.async_create_entry(title="", data={})
 
-        current_unit = self.config_entry.data.get(CONF_TEMPERATURE_UNIT, UNIT_CELSIUS)
-        current_method = self.config_entry.data.get(
+        # After an error, show what was entered rather than what's saved.
+        source = {**self.config_entry.data, **(user_input or {})}
+        current_unit = source.get(CONF_TEMPERATURE_UNIT, UNIT_CELSIUS)
+        current_method = source.get(
             CONF_TEMP_SET_METHOD, TEMP_METHOD_DIRECT
         )
-        current_auto_stop = self.config_entry.data.get(
+        current_auto_stop = source.get(
             CONF_RAPID_RISE_AUTO_STOP, DEFAULT_RAPID_RISE_AUTO_STOP
         )
-        current_threshold = self.config_entry.data.get(
+        current_threshold = source.get(
             CONF_RAPID_RISE_THRESHOLD, DEFAULT_RAPID_RISE_THRESHOLD
         )
-        current_interval = self.config_entry.data.get(
+        current_interval = source.get(
             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+        current_presets = source.get(
+            CONF_BREW_PRESETS,
+            DEFAULT_PRESETS_F if current_unit == UNIT_FAHRENHEIT else DEFAULT_PRESETS_C,
         )
 
         return self.async_show_form(
@@ -232,8 +317,16 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                         vol.Coerce(int),
                         vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL),
                     ),
+                    vol.Required(
+                        CONF_BREW_PRESETS,
+                        default=current_presets,
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
                 }
             ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
 
