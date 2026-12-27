@@ -45,6 +45,8 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - The manifest version now matches the release (it had stayed at 2.0.0 since
   v2.0.0).
+- The dashboard card no longer runs past the bottom of its section, and the
+  default brew presets fit on one line. (#17)
 - The water heater uses Home Assistant's `native_current_temperature`,
   `native_target_temperature` and `native_temperature_unit`, which removes the
   deprecation warnings logged by recent releases (the old names stop working
