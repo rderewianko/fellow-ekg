@@ -8,10 +8,10 @@
  * Served and loaded by the Fellow integration; no resource to add. Everything
  * it shows comes from the water heater entity's state and attributes.
  */
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "1.0.1";
 
 const STYLE = `
-  ha-card { padding: 16px; }
+  ha-card { padding: 16px; container-type: inline-size; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .name { font-size: 1.1em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip { font-size: 0.8em; padding: 2px 10px; border-radius: 12px;
@@ -23,9 +23,12 @@ const STYLE = `
   .target { display: flex; align-items: center; gap: 4px; color: var(--secondary-text-color); }
   .target .value { min-width: 4.5em; text-align: center; }
   .status { color: var(--secondary-text-color); min-height: 1.4em; }
-  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  /* Scales with the card's width so the five default presets fit on one line; more or longer ones wrap. */
+  .presets { display: flex; flex-wrap: wrap; gap: 6px 0.35em; margin: 12px 0;
+             font-size: clamp(10px, calc((100cqi - 10px) / 29), 14px); }
   .presets button { border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color);
-                    border-radius: 16px; padding: 4px 12px; cursor: pointer; font: inherit; }
+                    border-radius: 16px; padding: 6px 0.6em; cursor: pointer; font: inherit;
+                    white-space: nowrap; }
   .presets button.selected { border-color: var(--primary-color); color: var(--primary-color); }
   .actions { display: flex; gap: 8px; }
   .actions button, .step { border: none; border-radius: 8px; padding: 8px 16px; cursor: pointer; font: inherit; }
@@ -72,7 +75,8 @@ class FellowKettleCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: 4, min_rows: 3 };
+    // "auto" sizes the grid cell to the card, however many lines the presets take.
+    return { columns: 12, min_columns: 6, rows: "auto", min_rows: 4 };
   }
 
   _build() {
